@@ -191,17 +191,17 @@ export const World = {
     const { Enemies } = State.modules;
     
     const playerLvl = State.meta.level || 1;
-    const bossLvl = playerLvl + Math.floor(Math.random() * 6); // +0 to +5
+    const bossLvl = playerLvl + Math.floor(Math.random() * 3); // +0 to +2
     
     const enemy = Enemies.spawn(spawn.type, spawn.x, spawn.y, false, true);
     enemy.spawnRef = spawn;
     enemy.level = bossLvl;
     
     // Scale boss
-    const levelScale = Math.pow(1.15, bossLvl - 1);
-    enemy.hp *= levelScale;
-    enemy.maxHP *= levelScale;
-    enemy.damage *= levelScale;
+    const levelScale = Math.pow(1.10, bossLvl - 1);
+    enemy.hp *= levelScale * 3.0;
+    enemy.maxHP *= levelScale * 3.0;
+    enemy.damage *= levelScale * 1.35;
     
     spawn.active = true;
     spawn.enemyId = enemy.id;

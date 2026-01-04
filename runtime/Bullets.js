@@ -5,8 +5,6 @@
 import { State } from './State.js';
 import { Enemies } from './Enemies.js';
 import { Player } from './Player.js';
-import { Collision } from './Collision.js';
-import { World } from './world/World.js';
 
 export const Bullets = {
   // Spawn a new bullet
@@ -39,6 +37,9 @@ export const Bullets = {
   
   // Update all bullets
   update(dt, canvas, explorationMode = false) {
+    const zone = explorationMode ? (State.modules?.World?.currentZone || null) : null;
+    const margin = 200;
+
     // Player bullets
     for (let i = State.bullets.length - 1; i >= 0; i--) {
       const b = State.bullets[i];
@@ -46,31 +47,13 @@ export const Bullets = {
       b.x += b.vx * dt;
       b.y += b.vy * dt;
       
-      // Off screen / out-of-zone
-      if (explorationMode && World.currentZone) {
-        const z = World.currentZone;
-        const margin = 200;
-        if (b.x < -margin || b.y < -margin || b.x > z.width + margin || b.y > z.height + margin) {
-          State.bullets.splice(i, 1);
-          continue;
-        }
-      } else {
-        if (b.y < -20 || b.y > canvas.height + 20 || b.x < -20 || b.x > canvas.width + 20) {
-          State.bullets.splice(i, 1);
-          continue;
-        }
+      // Off screen
+      if (b.y < -20 || b.y > canvas.height + 20 || b.x < -20 || b.x > canvas.width + 20) {
+        State.bullets.splice(i, 1);
+        continue;
       }
       
-            // Check collision with world obstacles (asteroids, debris, mines, pillars)
-      if (explorationMode && World.currentZone) {
-        if (Collision.bulletVsObstacles(b, World.currentZone)) {
-          State.bullets.splice(i, 1);
-          Collision.cleanupZoneObstacles(World.currentZone);
-          continue;
-        }
-      }
-
-// Check collision with enemies
+      // Check collision with enemies
       for (const e of State.enemies) {
         if (e.dead) continue;
         
@@ -103,31 +86,13 @@ export const Bullets = {
       b.x += b.vx * dt;
       b.y += b.vy * dt;
       
-      // Off screen / out-of-zone
-      if (explorationMode && World.currentZone) {
-        const z = World.currentZone;
-        const margin = 200;
-        if (b.x < -margin || b.y < -margin || b.x > z.width + margin || b.y > z.height + margin) {
-          State.enemyBullets.splice(i, 1);
-          continue;
-        }
-      } else {
-        if (b.y < -20 || b.y > canvas.height + 20 || b.x < -20 || b.x > canvas.width + 20) {
-          State.enemyBullets.splice(i, 1);
-          continue;
-        }
+      // Off screen
+      if (b.y < -20 || b.y > canvas.height + 20 || b.x < -20 || b.x > canvas.width + 20) {
+        State.enemyBullets.splice(i, 1);
+        continue;
       }
       
-            // Check collision with world obstacles
-      if (explorationMode && World.currentZone) {
-        if (Collision.bulletVsObstacles(b, World.currentZone)) {
-          State.enemyBullets.splice(i, 1);
-          Collision.cleanupZoneObstacles(World.currentZone);
-          continue;
-        }
-      }
-
-// Check collision with player
+      // Check collision with player
       const p = State.player;
       const dist = Math.hypot(b.x - p.x, b.y - p.y);
       if (dist < b.size + 15) {
@@ -185,8 +150,6 @@ export const Bullets = {
   
   // Handle enemy kill rewards
   onEnemyKilled(killData) {
-    const pos = this.getDropPos(killData);
-
     const cfg = State.data.config;
     
     // XP
@@ -212,45 +175,8 @@ export const Bullets = {
     this.checkLootDrop(killData);
   },
   
-  
-// Determine correct world-space drop position (robust against screen/world coord mixups)
-getDropPos(killData) {
-  let x = killData.x;
-  let y = killData.y;
-
-  const World = State.modules?.World;
-  const Camera = State.modules?.Camera;
-
-  if (World?.currentZone) {
-    const canvas = document.getElementById('gameCanvas');
-    const screenW = canvas?.width || 800;
-    const screenH = canvas?.height || 600;
-
-    const zoneW = World.currentZone.width || screenW;
-    const zoneH = World.currentZone.height || screenH;
-
-    const camX = Camera?.getX?.() ?? 0;
-    const camY = Camera?.getY?.() ?? 0;
-
-    const looksScreenSpace =
-      x >= -100 && x <= screenW + 100 &&
-      y >= -100 && y <= screenH + 100 &&
-      (zoneW > screenW * 1.2 || zoneH > screenH * 1.2) &&
-      (camX !== 0 || camY !== 0);
-
-    if (looksScreenSpace) {
-      x += camX;
-      y += camY;
-    }
-  }
-
-  return { x, y };
-},
-
-// Check for item drop
+  // Check for item drop
   checkLootDrop(killData) {
-    const pos = this.getDropPos(killData);
-
     const cfg = State.data.config?.loot;
     if (!cfg) return;
     
@@ -265,8 +191,8 @@ getDropPos(killData) {
       // Spawn pickup
       State.pickups.push({
         type: 'item',
-        x: pos.x,
-        y: pos.y,
+        x: killData.x,
+        y: killData.y,
         vx: (Math.random() - 0.5) * 50,
         vy: -50 + Math.random() * 30,
         life: 10,
@@ -277,8 +203,8 @@ getDropPos(killData) {
     // Always drop cells pickup
     State.pickups.push({
       type: 'cells',
-      x: pos.x + (Math.random() - 0.5) * 20,
-      y: pos.y,
+      x: killData.x + (Math.random() - 0.5) * 20,
+      y: killData.y,
       vx: (Math.random() - 0.5) * 40,
       vy: -30 + Math.random() * 20,
       value: killData.isBoss ? 50 : (killData.isElite ? 20 : 5),
@@ -289,8 +215,8 @@ getDropPos(killData) {
     if (Math.random() < 0.3 || killData.isElite || killData.isBoss) {
       State.pickups.push({
         type: 'scrap',
-        x: pos.x + (Math.random() - 0.5) * 20,
-        y: pos.y,
+        x: killData.x + (Math.random() - 0.5) * 20,
+        y: killData.y,
         vx: (Math.random() - 0.5) * 40,
         vy: -30 + Math.random() * 20,
         value: killData.isBoss ? 100 : (killData.isElite ? 30 : 10),

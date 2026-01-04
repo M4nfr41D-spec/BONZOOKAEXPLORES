@@ -3,8 +3,6 @@
 // ============================================================
 
 import { State } from './State.js';
-import { Collision } from './Collision.js';
-import { World } from './world/World.js';
 
 export const Enemies = {
   // Spawn an enemy
@@ -134,7 +132,10 @@ export const Enemies = {
   },
   
   // Update all enemies
-  update(dt, canvas, explorationMode = false) {
+    update(dt, canvas, explorationMode = false) {
+    const zone = explorationMode ? (State.modules?.World?.currentZone || null) : null;
+    const margin = 200;
+
     for (const e of State.enemies) {
       if (e.dead) continue;
       
@@ -143,18 +144,10 @@ export const Enemies = {
       
       e.x += e.vx * dt;
       e.y += e.vy * dt;
-
-      // Exploration collisions: soft-slide against zone obstacles
-      if (explorationMode && World.currentZone) {
-        Collision.resolveEntityVsObstacles(e, World.currentZone, { softness: 0.9 });
-        Collision.cleanupZoneObstacles(World.currentZone);
-      }
       
-      // Off screen / out-of-zone check
-      if (explorationMode && World.currentZone) {
-        const z = World.currentZone;
-        const margin = 200;
-        if (e.x < -margin || e.y < -margin || e.x > z.width + margin || e.y > z.height + margin) {
+      // Despawn / out-of-bounds
+      if (explorationMode && zone) {
+        if (e.x < -margin || e.y < -margin || e.x > zone.width + margin || e.y > zone.height + margin) {
           e.dead = true;
           continue;
         }

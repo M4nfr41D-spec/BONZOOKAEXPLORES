@@ -183,10 +183,10 @@ const Game = {
     }
     
     // Update enemies (pass camera offset)
-    Enemies.update(dt, this.canvas, true);
+    Enemies.update(dt, this.canvas);
     
     // Update bullets
-    Bullets.update(dt, this.canvas, true);
+    Bullets.update(dt, this.canvas);
     
     // Update pickups
     Pickups.update(dt, this.canvas);
